@@ -27,7 +27,7 @@ nav{display:flex;flex-wrap:wrap;margin:12px 0}
 <body>
 <main>
 <h1>Just Us Two</h1>
-<div id="msg" role="status"></div>
+<div id="msg" role="status"></div><div id="sync" class="dim" role="status"></div>
 <div id="app"></div>
 </main>
 <script>
@@ -89,7 +89,7 @@ const NEEDS=['Closeness','Distraction','Flirting','Quiet','To be heard'];
 function needCard(){
  const c=el('div',{className:'card'},el('span',{className:'badge',textContent:'Today I need …'}));
  const mine=S.need?.date===localDay()?S.need.v:'';
- for(const n of NEEDS){const b=btn(n,()=>{S.need={v:n,date:localDay(),at:Date.now()};save();render();say('Saved. Send your code so it arrives today.')});b.setAttribute('aria-pressed',mine===n);c.append(b)}
+ for(const n of NEEDS){const b=btn(n,()=>{S.need={v:n,date:localDay(),at:Date.now()};save();render();say('Saved.')});b.setAttribute('aria-pressed',mine===n);c.append(b)}
  const o=S.partner?.need;
  if(o)c.append(el('p',{textContent:S.partner.name+' needs: '+o.v+' ('+o.date+')'}));
  return c;
@@ -98,7 +98,7 @@ function jarView(v){
  const open=!!S.meet&&localDay()>=S.meet,theirs=S.partner?.jar||[];
  const t=el('textarea',{placeholder:'A lovely moment, a thought, something small from today …',ariaLabel:'Note for the jar'});
  v.append(el('h2',{textContent:'Jar of good moments'}),
-  el('p',{className:'dim',textContent:!S.meet?'Set your meeting date under "Exchange". The jar opens on that day.':open?'The jar is open.':'Opens on '+S.meet+'.'}),
+  el('p',{className:'dim',textContent:!S.meet?'Set your meeting date under "Sync". The jar opens on that day.':open?'The jar is open.':'Opens on '+S.meet+'.'}),
   el('p',{className:'badge',textContent:'In the jar: '+S.jar.length+' from you, '+theirs.length+' from the other'}),
   el('div',{className:'card'},t,btn('Drop it in',()=>{if(!t.value.trim())return;S.jar.push({id:uid(),text:t.value.trim(),date:localDay()});save();render();say('It is in the jar.')},'main')));
  if(open)for(const n of [...S.jar.map(x=>({...x,who:S.name})),...theirs.map(x=>({...x,who:S.partner.name}))].sort((a,b)=>a.date.localeCompare(b.date)))
@@ -117,7 +117,7 @@ function viewToday(v){
  v.append(at);
  if(S.skyAt)v.append(el('p',{className:'badge',textContent:'Next moment, your time: '+new Date(S.skyAt).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})}));
  const mine=S.sky||{},f=['see','hear','smell'].map(k=>el('input',{value:mine[k]||'',placeholder:'I '+k+' …',ariaLabel:'I '+k}));
- v.append(el('div',{className:'card'},...f,btn('Save my moment',()=>{if(!f.some(x=>x.value.trim()))return;S.sky={date:localDay(),see:f[0].value,hear:f[1].value,smell:f[2].value};save();render();say('Saved. It travels with your next code.')},'main')));
+ v.append(el('div',{className:'card'},...f,btn('Save my moment',()=>{if(!f.some(x=>x.value.trim()))return;S.sky={date:localDay(),see:f[0].value,hear:f[1].value,smell:f[2].value};save();render();say('Saved.')},'main')));
  const o=S.partner?.sky;
  if(o){const near=S.sky&&Math.abs(new Date(S.sky.date)-new Date(o.date))<=864e5;
   v.append(el('div',{className:'card'},el('span',{className:'badge',textContent:S.partner.name+', '+o.date}),
@@ -187,17 +187,67 @@ async function open_(code,prefix,p){
  code=code.replace(/\s+/g,'');
  if(!code.startsWith(prefix))throw new Error('prefix');
  const a=unb64(code.slice(prefix.length));
- const key=await derive(p,a.slice(0,16));
+ const id=p+'|'+b64(a.slice(0,16));
+ const key=keys.get(id)||await derive(p,a.slice(0,16));keys.set(id,key);
  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(16,28)},key,a.slice(28));
  return JSON.parse(new TextDecoder().decode(pt));
 }
 const stored=()=>{try{return localStorage.getItem(KEY)}catch(e){return null}};
-let chain=Promise.resolve();
+const API='https://qvofknxxufbgeqnvotyo.supabase.co/rest/v1/rpc/';
+const PUB='sb_publishable_tPHdhulIS4ylCNiyL9qvkw_3DJ87-Qy';
+const keys=new Map();
+let room='',me='',chain=Promise.resolve(),pushTimer=0,pollTimer=0,partnerRev=0,dirty=false,busy=false;
+const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+async function makeRoom(p){
+ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(p.normalize('NFC')),'PBKDF2',false,['deriveBits']);
+ return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode('j2-room-v1'),iterations:600000,hash:'SHA-256'},base,256));
+}
+const makeMember=async name=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(room+name.trim().toLowerCase())));
+async function rpc(fn,body){
+ const r=await fetch(API+fn,{method:'POST',headers:{apikey:PUB,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+ const t=await r.text();
+ if(!r.ok)throw new Error(t);
+ return t?JSON.parse(t):null;
+}
+const status=t=>{$('sync').textContent=t};
+function syncError(e){
+ status(String(e.message).includes('room_full')?'Not synced: two people already use this passphrase. Use exactly the same first name as on your other device.':'Not synced yet. Your entries are safe on this device and will be sent when you are online.')}
+async function push(){
+ if(!S)return;
+ try{const data=await seal({...S,partner:null},'ZS1.');
+  await rpc('j2_put',{p_room:room,p_member:me,p_data:data,p_rev:S.rev||1});
+  status('Synced '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}));
+ }catch(e){syncError(e)}
+}
 function save(){
- chain=chain.then(async()=>{const c=await seal(S,'ZS1.');localStorage.setItem(KEY,c)})
- .catch(()=>say('Saving in this browser does not work here. Copy your backup under "Exchange".'));
+ S.rev=Date.now();
+ chain=chain.then(async()=>{if(S)localStorage.setItem(KEY,await seal(S,'ZS1.'))})
+ .catch(()=>say('Saving in this browser does not work here. Copy your backup under "Sync".'));
+ clearTimeout(pushTimer);pushTimer=setTimeout(push,1200);
  return chain;
 }
+function adopt(p){
+ S.partner=p;
+ if(!S.meet&&p.meet)S.meet=p.meet;
+ if((p.skyAtSet||0)>(S.skyAtSet||0)){S.skyAt=p.skyAt;S.skyAtSet=p.skyAtSet}
+}
+async function pull(){
+ if(!S||busy)return;busy=true;
+ try{
+  const rows=await rpc('j2_get',{p_room:room}),session=room;
+  let changed=false;
+  const mine=rows.find(r=>r.member===me),other=rows.find(r=>r.member!==me);
+  if(mine&&mine.rev>(S.rev||0)){const n=await open_(mine.data,'ZS1.',pass);n.partner=S&&S.partner;if(!S||session!==room)return;S=n;changed=true}
+  if(other&&(other.rev!==partnerRev||!S.partner)){const p=await open_(other.data,'ZS1.',pass);if(!S)return;adopt(p);partnerRev=other.rev;changed=true}
+  if(changed){localStorage.setItem(KEY,await seal(S,'ZS1.'));
+   const typing=['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);
+   if(typing||dirty)say('Something new has arrived. Switch tabs to see it.');else if(document.querySelector('nav'))render();}
+  if(!mine||mine.rev<(S.rev||0))await push();else status('Synced '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}));
+ }catch(e){syncError(e)}
+ finally{busy=false}
+}
+document.addEventListener('input',()=>{dirty=true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
 const fresh=name=>({id:uid(),name,answers:{},notes:{},custom:[],qa:{},box:[],meet:'',jar:[],need:null,guess:{},manual:{},words:[],sky:null,skyAt:'',skyAtSet:0,points:0,learn:'hi',partner:null,opened:[]});
 
 function lock(){
@@ -206,24 +256,32 @@ function lock(){
  const pw=el('input',{type:'password',placeholder:'Your shared passphrase',ariaLabel:'Your shared passphrase',autocomplete:'off'});
  const backup=el('textarea',{placeholder:'Paste backup (starts with ZB1.)',ariaLabel:'Backup'});
  const go=async()=>{
-  pass=pw.value;cache={};say('One moment …');
+  pass=pw.value;cache={};partnerRev=0;say('One moment …');
   try{
-   if(has){S=await open_(stored(),'ZS1.',pass);S.notes=S.notes||{};S.jar=S.jar||[]}
+   if(has){S=await open_(stored(),'ZS1.',pass);S.notes=S.notes||{};S.jar=S.jar||[];room=await makeRoom(pass);me=await makeMember(S.name)}
    else{
     if(pass.length<12)return say('At least 12 characters please, ideally four random words.');
-    if(backup.value.trim())S=await open_(backup.value,'ZB1.',pass);
-    else{if(!name.value.trim())return say('Please enter your name.');S=fresh(name.value.trim())}
-    await save();
+    let restored=null;
+    if(backup.value.trim())restored=await open_(backup.value,'ZB1.',pass);
+    const who=restored?restored.name:name.value.trim();
+    if(!who)return say('Please enter your name.');
+    room=await makeRoom(pass);me=await makeMember(who);
+    let rows;try{rows=await rpc('j2_get',{p_room:room})}catch(e){return say('No connection. Please go online for the first start.')}
+    const mine=rows.find(r=>r.member===me);
+    if(!mine&&rows.length>=2)return say('Two people already use this passphrase. Enter exactly the same first name as before.');
+    S=mine?await open_(mine.data,'ZS1.',pass):(restored||fresh(who));
+    if(mine)localStorage.setItem(KEY,await seal(S,'ZS1.'));else await save();
    }
-   say('');render();
+   say('');render();await pull();
+   clearInterval(pollTimer);pollTimer=setInterval(()=>{if(!document.hidden)pull()},20000);
   }catch(e){say('That does not match. Check the passphrase'+(has?'.':' and the backup.'))}
  };
  pw.onkeydown=e=>{if(e.key==='Enter')go()};
  const box=el('div',{className:'card'},
-  el('p',{textContent:has?'Welcome back.':'Agree on a shared passphrase. Tell each other on the phone, never in the same chat as your codes.'}),
+  el('p',{textContent:has?'Welcome back.':'Agree on a shared passphrase. Tell each other on the phone, not in a chat.'}),
   has?null:name,pw,btn(has?'Open':'Start',go,'main'));
  if(!has)box.append(el('details',{},el('summary',{textContent:'I already have a backup'}),backup));
- if(has){let armed=false;const del=btn('Delete everything on this device',()=>{
+ if(has){let armed=false;const del=btn('Remove from this device (online copy stays)',()=>{
    if(!armed){armed=true;del.textContent='Really delete? Tap again';return}
    localStorage.removeItem(KEY);S=null;lock()});box.append(el('div',{},del))}
  $('app').replaceChildren(box);
@@ -252,7 +310,7 @@ function viewList(v){
  v.append(own,btn('Add',()=>{if(!own.value.trim())return;S.custom.push({id:uid(),text:own.value.trim()});save();render()},'main'));
 }
 function viewMatch(v){
- if(!S.partner){v.append(el('p',{textContent:'No matches yet. Swap your codes under "Exchange" first.'}));return}
+ if(!S.partner){v.append(el('p',{textContent:'No matches yet. They appear once you have both answered.'}));return}
  let n=0;
  for(const [,items] of allIdeas())for(const [id,text] of items){
   const a=S.answers[id],b=S.partner.answers[id];
@@ -279,7 +337,7 @@ function viewBox(v){
  const sel=el('select',{ariaLabel:'Kind'},...Object.entries(TYPES).map(([k,l])=>el('option',{value:k,textContent:l})));
  const t=el('textarea',{placeholder:'Write something …',ariaLabel:'Content'});
  v.append(el('div',{className:'card'},sel,t,btn('Put in the box',()=>{if(!t.value.trim())return;S.box.push({id:uid(),type:sel.value,text:t.value.trim()});save();render()},'main'),
-  el('p',{className:'dim',textContent:'It arrives with your next code.'})));
+  el('p',{className:'dim',textContent:'The other one gets it automatically.'})));
  v.append(el('h2',{textContent:'For you'}));
  const got=S.partner?.box||[];
  if(!got.length)v.append(el('p',{className:'dim',textContent:'Still empty.'}));
@@ -302,27 +360,17 @@ function codeField(label,make){
  },'main'),out);
 }
 function viewSync(v){
- const mine=()=>seal({id:S.id,name:S.name,answers:S.answers,notes:S.notes,custom:S.custom,qa:S.qa,box:S.box,meet:S.meet,jar:S.jar,need:S.need,manual:S.manual,words:S.words,sky:S.sky,skyAt:S.skyAt,skyAtSet:S.skyAtSet,points:S.points||0,sent:Date.now()},'ZW1.');
- const inp=el('textarea',{placeholder:'Paste the code you received (starts with ZW1.)',ariaLabel:'Their code'});
  const meet=el('input',{type:'date',value:S.meet,ariaLabel:'Meeting again on',onchange:()=>{S.meet=meet.value;save()}});
  v.append(
-  el('div',{className:'card'},el('p',{textContent:'1. Copy your code and send it, ideally via Signal or WhatsApp.'}),codeField('Copy my code',mine)),
-  el('div',{className:'card'},el('p',{textContent:'2. Paste the code you received.'}),inp,btn('Read it',async()=>{
-   try{
-    const p=await open_(inp.value,'ZW1.',pass);
-    if(p.id===S.id)return say('That is your own code.');
-    if(S.partner&&p.sent<S.partner.sent)return say('You already have a newer code.');
-    S.partner=p;if(!S.meet&&p.meet)S.meet=p.meet;if((p.skyAtSet||0)>S.skyAtSet){S.skyAt=p.skyAt;S.skyAtSet=p.skyAtSet}await save();render();say('Delivered: mail from '+p.name+'.');
-   }catch(e){say('Cannot read the code. Is it complete, and do you use the same passphrase?')}
-  },'main')),
+  el('div',{className:'card'},el('p',{textContent:S.partner?'Connected with '+S.partner.name+'. New entries arrive by themselves.':'Waiting for the other one. Send them the link to this page and tell them the passphrase on the phone.'}),btn('Sync now',()=>pull(),'main')),
   el('div',{className:'card'},el('p',{textContent:'When will you see each other again?'}),meet),
-  el('div',{className:'card'},el('p',{textContent:'Backup: browsers can delete saved data. Keep a backup now and then.'}),codeField('Copy backup',()=>seal(S,'ZB1.'))));
+  el('div',{className:'card'},el('p',{textContent:'Backup: keep one now and then.'}),codeField('Copy backup',()=>seal(S,'ZB1.'))));
 }
-
 function render(){
- const views={today:['Today',viewToday],liste:['Yes/No',viewList],treffer:['Matches',viewMatch],fragen:['Questions',viewQuestions],box:['Box',viewBox],jar:['Jar',jarView],dice:['Dice',viewDice],us:['Us',viewUs],learn:['Learn',viewLearn],sync:['Exchange',viewSync]};
+ dirty=false;
+ const views={today:['Today',viewToday],liste:['Yes/No',viewList],treffer:['Matches',viewMatch],fragen:['Questions',viewQuestions],box:['Box',viewBox],jar:['Jar',jarView],dice:['Dice',viewDice],us:['Us',viewUs],learn:['Learn',viewLearn],sync:['Sync',viewSync]};
  const nav=el('nav',{},...Object.entries(views).map(([k,[l]])=>{const b=btn(l,()=>{tab=k;say('');render()});b.setAttribute('aria-pressed',k===tab);return b}),
-  btn('Lock',async()=>{await save();S=null;pass='';cache={};tab='today';say('');lock()}));
+  btn('Lock',async()=>{clearInterval(pollTimer);clearTimeout(pushTimer);await chain;await push();S=null;pass='';room='';me='';cache={};keys.clear();status('');tab='today';say('');lock()}));
  const v=el('section');
  let count=null;
  if(S.meet){const d=Math.round((new Date(S.meet+'T00:00')-new Date().setHours(0,0,0,0))/864e5);
