@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Just Us Two</title>
+<style>
+:root{--bg:#1d0f1a;--card:#2c1827;--line:#4a2a42;--text:#fbeef4;--dim:#c3a2b6;--acc:#ff6f91;--acc2:#ffc38b}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif;padding:20px 16px 60px}
+main{max-width:620px;margin:auto}
+h1{font:italic 2rem Georgia,serif}h2{font:italic 1.3rem Georgia,serif;margin:18px 0 4px}
+p{margin:4px 0 8px}.dim{color:var(--dim);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+input,textarea,select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;margin:4px 0}
+textarea{min-height:80px}
+button{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit;cursor:pointer;margin:4px 4px 0 0}
+button.main,button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#2a0713;font-weight:600}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+nav{display:flex;flex-wrap:wrap;margin:12px 0}
+.badge{color:var(--acc2);font-size:.8rem}
+.text{white-space:pre-wrap;overflow-wrap:anywhere}
+#msg{color:var(--acc2);min-height:1.5em}
+</style>
+</head>
+<body>
+<main>
+<h1>Just Us Two</h1>
+<div id="msg" role="status"></div>
+<div id="app"></div>
+</main>
+<script>
+const KEY='zuzweit-v1';
+const IDEAS={
+"Power & surrender":["Taking turns being completely in charge for one whole call","Having to ask for permission before going further","Being brought close and made to wait, more than once","One is tied or holding still, the other decides the pace","Light spanking or a firm grip","A task during the day that only we know about","Using a toy exactly the way the other one says","Begging, and being made to beg","A whole day of following one rule you set for me","Blindfolded and held still while the other takes their time"],
+"Words & mind":["Being told exactly and explicitly what you want from me","Praise: hearing how good I am for you","Rougher, dirtier words in the heat of the moment","A story where we are strangers who just met","Telling each other a fantasy that stays a fantasy","Hearing about a moment when you wanted me and could not have me","Narrating out loud everything you are doing to yourself","Role play with power: boss and new hire, both very much adults","Talking about a threesome as a fantasy, with no promise to ever do it"],
+"Seeing & being seen":["Watching each other all the way to the end","Making a private video for each other, with a rule for deleting it","The thrill of almost being caught, without involving anyone else","A mirror in front of us","Choosing what the other wears, or does not wear","Showing you exactly how I touch myself, so you learn it","Recording my voice at my most turned on, for you alone"],
+"For when we meet":["Not touching for the first hour, only looking and talking","No plans and no clothes for a whole day","Trying something new that one of us is nervous about","Waking the other with touch, agreed beforehand","Giving one evening entirely to the other's pleasure"],
+"Trust & aftercare":["Agreeing on a word that stops everything at once","Talking afterwards about what felt good and what did not","Telling you when I am not in the mood, without having to explain","Sharing an insecurity about my body or about sex","Saying when I faked something or held back","Letting you see me cry without trying to fix it","Being held or talked to for a while afterwards"],
+"Us, beyond sex":["Talking honestly about what we are and what we want","Saying out loud what makes us jealous or afraid","Planning how we handle the next time apart","Talking about money, family and where we want to live","Telling each other one thing we have never told anyone","Saying what I am afraid will happen after these two months","Telling you the moment I started to feel more for you","Asking: is there something you are not telling me?","Saying what I need from you but find hard to ask for","Imagining our life in five years, without joking it away"]};
+const QUESTIONS=["When did you last really miss me?","Which moment with me can't you get out of your head?","What about me turns you on right away?","Where do you love being touched most?","What have you wanted to tell me for a while?","Which fantasy have you never said out loud?","What is a clear no for you?","What should our first evening together again look like?","What makes you feel loved right now?","What do you need after phone sex to feel good?","What do you want to experience with me that has nothing to do with sex?","When do you find me most beautiful?","What are you most afraid to tell me?","When did you last feel unsure about us?","What do you hope I never stop doing?","What would you miss most if this ended?","What is the boldest thing you want from me that you have not dared to ask?","Where do you want to be bolder with me, and what holds you back?"];
+const TYPES={fantasie:"Fantasy",nachricht:"Love note",gutschein:"Voucher",challenge:"Challenge",miss:"Open when you miss me",sleep:"Open when you can't sleep",want:"Open when you want me",bad:"Open when you had a bad day"};
+/* English, German (said by him), Hindi (said by her, to him), Hindi in Latin letters */
+const PHRASES=[
+["I miss you","Ich vermisse dich","मुझे तुम्हारी याद आ रही है","mujhe tumhaari yaad aa rahi hai"],
+["I love you","Ich liebe dich","मैं तुमसे प्यार करती हूँ","main tumse pyaar karti hoon"],
+["You're so sweet","Du bist so süß","तुम बहुत प्यारे हो","tum bahut pyaare ho"],
+["Good night, my love","Gute Nacht, mein Schatz","शुभ रात्रि, मेरी जान","shubh raatri, meri jaan"],
+["Come soon","Komm bald","जल्दी आओ","jaldi aao"],
+["Tell me more","Erzähl mir mehr","और बताओ","aur batao"],
+["I like that","Das gefällt mir","मुझे यह पसंद है","mujhe yeh pasand hai"],
+["Your voice is so sexy","Deine Stimme ist so sexy","तुम्हारी आवाज़ बहुत सेक्सी है","tumhaari aawaaz bahut sexy hai"],
+["What are you wearing?","Was hast du an?","तुमने क्या पहना है?","tumne kya pehna hai?"],
+["Kiss me","Küss mich","मुझे चूमो","mujhe choomo"],
+["I want to touch you","Ich will dich berühren","मैं तुम्हें छूना चाहती हूँ","main tumhein chhoona chaahti hoon"],
+["Very slowly","Ganz langsam","बहुत धीरे","bahut dheere"]];
+let round=null;
+function speak(text,lang){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=lang;u.rate=.85;speechSynthesis.speak(u)}
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const FACTS=[
+["In Hindi, \"kal\" means both yesterday and tomorrow.",true,"Which yesterday with me would you like to have again tomorrow?"],
+["Octopuses have three hearts.",true,"Which three things about me would get one heart each?"],
+["The Great Wall of China is easy to see from the Moon with the naked eye.",false,"What could you spot about me from very far away?"],
+["A day on Venus is longer than its year.",true,"What would you do with one endless day together?"],
+["Sea otters sometimes hold paws while sleeping.",true,"How do you like to fall asleep next to me?"],
+["Goldfish only remember things for three seconds.",false,"What small detail about us will you never forget?"],
+["Botanically, bananas are berries and strawberries are not.",true,"What would you feed me first?"],
+["In German, all nouns start with a capital letter.",true,"Which German or Hindi word do you like the sound of?"],
+["People only use ten percent of their brain.",false,"How much of yours is thinking about me today?"],
+["Chess has its roots in India.",true,"What game would you like to play with me, and for what prize?"],
+["Lightning never strikes the same place twice.",false,"When did it first strike between us?"],
+["Male seahorses carry the pregnancy.",true,"Which role between us would you like to swap for a day?"],
+["The Eiffel Tower can grow more than 10 cm on a hot day.",true,"What makes you feel ten centimetres taller?"],
+["Honeybees tell each other where flowers are by dancing.",true,"What would you tell me with a dance?"],
+["The word \"shampoo\" comes from a Hindi word about massaging.",true,"Who washes whose hair when we meet?"],
+["Penguins live at the North Pole.",false,"Where in the world would you keep me warm?"],
+["Sunlight needs about eight minutes to reach Earth.",true,"What would you do with eight minutes with me right now?"],
+["German has a word, \"Fernweh\", for longing to be far away.",true,"Where do you long to go with me?"],
+["Gummy bears were invented in Germany.",true,"Which sweet thing reminds you of me?"],
+["Bulls get angry because they see the colour red.",false,"Which colour would you like to see me in?"],
+["Wombats make cube-shaped poo.",true,"What is the silliest thing that made you laugh this week?"]];
+const MANUAL=["When I go quiet, it usually means …","When I'm stressed, what helps me is …","I feel loved when you …","You make me weak when you …","To turn me on, try …","A big turn-off for me is …","When we argue, please …","After intimacy I like …","My secret soft spot is …"];
+const DICE=[["Whisper what you would do to me","Describe where you want to kiss me","Tell me a fantasy","Give me one instruction","Take off one piece of clothing","Describe your favourite memory of us","Say something sweet","Tell me what to touch"],["very slowly","with eyes closed","only whispering","using a word in your new language","in the dark","on video, if you like"],["for 30 seconds","for 1 minute","for 3 minutes","for 5 minutes","until I say stop"]];
+const today=()=>new Date().toISOString().slice(0,10);
+const localDay=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+let rolled=null;
+const NEEDS=['Closeness','Distraction','Flirting','Quiet','To be heard'];
+function needCard(){
+ const c=el('div',{className:'card'},el('span',{className:'badge',textContent:'Today I need …'}));
+ const mine=S.need?.date===localDay()?S.need.v:'';
+ for(const n of NEEDS){const b=btn(n,()=>{S.need={v:n,date:localDay(),at:Date.now()};save();render();say('Saved. Send your code so it arrives today.')});b.setAttribute('aria-pressed',mine===n);c.append(b)}
+ const o=S.partner?.need;
+ if(o)c.append(el('p',{textContent:S.partner.name+' needs: '+o.v+' ('+o.date+')'}));
+ return c;
+}
+function jarView(v){
+ const open=!!S.meet&&localDay()>=S.meet,theirs=S.partner?.jar||[];
+ const t=el('textarea',{placeholder:'A lovely moment, a thought, something small from today …',ariaLabel:'Note for the jar'});
+ v.append(el('h2',{textContent:'Jar of good moments'}),
+  el('p',{className:'dim',textContent:!S.meet?'Set your meeting date under "Exchange". The jar opens on that day.':open?'The jar is open.':'Opens on '+S.meet+'.'}),
+  el('p',{className:'badge',textContent:'In the jar: '+S.jar.length+' from you, '+theirs.length+' from the other'}),
+  el('div',{className:'card'},t,btn('Drop it in',()=>{if(!t.value.trim())return;S.jar.push({id:uid(),text:t.value.trim(),date:localDay()});save();render();say('It is in the jar.')},'main')));
+ if(open)for(const n of [...S.jar.map(x=>({...x,who:S.name})),...theirs.map(x=>({...x,who:S.partner.name}))].sort((a,b)=>a.date.localeCompare(b.date)))
+  v.append(el('div',{className:'card'},el('span',{className:'badge',textContent:n.who+', '+n.date}),el('p',{className:'text',textContent:n.text})));
+}
+function viewToday(v){
+ v.append(needCard());
+ const [text,truth,ask]=FACTS[Math.floor(Date.now()/864e5)%FACTS.length],g=S.guess[today()];
+ const card=el('div',{className:'card'},el('span',{className:'badge',textContent:'Fact of the day: true or made up?'}),el('p',{textContent:text}));
+ if(g===undefined)for(const [l,x] of [['True',true],['Made up',false]])card.append(btn(l,()=>{S.guess[today()]=x;save();render()}));
+ else card.append(el('p',{textContent:(g===truth?'You got it. ':'Nope. ')+'It is '+(truth?'true.':'made up.')}),el('p',{className:'badge',textContent:'Talk about it: '+ask}));
+ v.append(card);
+ v.append(el('h2',{textContent:'Same sky'}),el('p',{className:'dim',textContent:'Agree on a time. Both write down what is around you right then. Send photos in your messenger.'}));
+ const at=el('input',{type:'datetime-local',ariaLabel:'Our next moment'});
+ at.onchange=()=>{S.skyAt=at.value?new Date(at.value).toISOString():'';S.skyAtSet=Date.now();save();render()};
+ v.append(at);
+ if(S.skyAt)v.append(el('p',{className:'badge',textContent:'Next moment, your time: '+new Date(S.skyAt).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})}));
+ const mine=S.sky||{},f=['see','hear','smell'].map(k=>el('input',{value:mine[k]||'',placeholder:'I '+k+' …',ariaLabel:'I '+k}));
+ v.append(el('div',{className:'card'},...f,btn('Save my moment',()=>{if(!f.some(x=>x.value.trim()))return;S.sky={date:localDay(),see:f[0].value,hear:f[1].value,smell:f[2].value};save();render();say('Saved. It travels with your next code.')},'main')));
+ const o=S.partner?.sky;
+ if(o){const near=S.sky&&Math.abs(new Date(S.sky.date)-new Date(o.date))<=864e5;
+  v.append(el('div',{className:'card'},el('span',{className:'badge',textContent:S.partner.name+', '+o.date}),
+  el('p',{className:'text',textContent:near?['see','hear','smell'].filter(k=>o[k]).map(k=>'I '+k+': '+o[k]).join('\n'):'A moment is waiting. Write yours to read it.'})))}
+}
+function viewDice(v){
+ v.append(el('p',{className:'dim',textContent:'For your next call. Anyone can skip or roll again, no reason needed.'}));
+ if(rolled)v.append(el('div',{className:'card'},...rolled.map(t=>el('h2',{textContent:t}))));
+ v.append(btn(rolled?'Roll again':'Roll the dice',()=>{rolled=DICE.map(d=>d[Math.floor(Math.random()*d.length)]);render()},'main'));
+}
+function viewUs(v){
+ v.append(el('h2',{textContent:'User manual for me'}));
+ MANUAL.forEach((q,i)=>{
+  const t=el('textarea',{value:S.manual[i]||'',ariaLabel:q});
+  t.oninput=()=>{if(t.value.trim())S.manual[i]=t.value;else delete S.manual[i]};t.onchange=()=>save();
+  const p=S.partner?.manual?.[i];
+  v.append(el('div',{className:'card'},el('p',{textContent:q}),t,p?el('p',{className:'text',textContent:S.partner.name+': '+p}):null));
+ });
+ v.append(el('h2',{textContent:'Our dictionary'}));
+ const f=['Word or pet name','What it means','Language','How it started'].map(l=>el('input',{placeholder:l,ariaLabel:l}));
+ v.append(el('div',{className:'card'},...f,btn('Add word',()=>{if(!f[0].value.trim())return;S.words.push({id:uid(),word:f[0].value.trim(),meaning:f[1].value,lang:f[2].value,story:f[3].value});save();render()},'main')));
+ const all=[...(S.partner?.words||[]),...S.words].sort((a,b)=>a.word.localeCompare(b.word));
+ for(const w of all){const own=S.words.some(x=>x.id===w.id);
+  v.append(el('div',{className:'card'},el('h2',{textContent:w.word}),el('p',{className:'text',textContent:[w.meaning,w.lang,w.story].filter(Boolean).join(' · ')}),
+  own?btn('Remove',()=>{S.words=S.words.filter(x=>x.id!==w.id);save();render()}):null))}
+}
+function viewLearn(v){
+ const sel=el('select',{ariaLabel:'I am learning'},el('option',{value:'hi',textContent:'I am learning Hindi'}),el('option',{value:'de',textContent:'I am learning German'}));
+ sel.value=S.learn||'hi';sel.onchange=()=>{S.learn=sel.value;round=null;save();render()};
+ const hi=sel.value==='hi';
+ S.points=S.points||0;
+ v.append(sel,el('p',{className:'badge',textContent:'Your hearts: '+S.points+(S.partner?' · '+S.partner.name+': '+(S.partner.points||0):'')}));
+ if(!round){const i=Math.floor(Math.random()*PHRASES.length);
+  round={i,options:shuffle([i,...shuffle([...PHRASES.keys()].filter(k=>k!==i)).slice(0,2)]),picked:null}}
+ const p=PHRASES[round.i],word=hi?p[2]:p[1];
+ const card=el('div',{className:'card'},el('h2',{textContent:word}),hi?el('p',{className:'dim',textContent:p[3]}):null);
+ if(window.speechSynthesis)card.append(btn('Listen',()=>speak(word,hi?'hi-IN':'de-DE')));
+ card.append(el('p',{textContent:'What does it mean?'}));
+ for(const k of round.options){const b=btn(PHRASES[k][0],()=>{if(round.picked!==null)return;round.picked=k;if(k===round.i){S.points++;save()}render()});
+  if(round.picked!==null&&k===round.i)b.setAttribute('aria-pressed',true);card.append(b)}
+ if(round.picked!==null)card.append(el('p',{textContent:round.picked===round.i?'Yes! One heart for you. Now say it on your next call.':'Not quite. It means "'+p[0]+'".'}),btn('Next phrase',()=>{round=null;render()},'main'));
+ v.append(card);
+}
+const $=id=>document.getElementById(id);
+let S=null,pass='',tab='today';
+
+function el(tag,props={},...kids){const e=document.createElement(tag);Object.assign(e,props);e.append(...kids.filter(k=>k!=null));return e}
+const btn=(label,fn,cls)=>el('button',{type:'button',textContent:label,onclick:fn,className:cls||''});
+const say=t=>{$('msg').textContent=t};
+const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,'0')).join('');
+const b64=u=>{let s='';for(const b of u)s+=String.fromCharCode(b);return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+
+async function derive(p,salt){
+ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(p.normalize('NFC')),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+let cache={};
+async function seal(obj,prefix){
+ if(!cache.key){cache.salt=crypto.getRandomValues(new Uint8Array(16));cache.key=await derive(pass,cache.salt)}
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},cache.key,new TextEncoder().encode(JSON.stringify(obj))));
+ const all=new Uint8Array(28+ct.length);all.set(cache.salt);all.set(iv,16);all.set(ct,28);
+ return prefix+b64(all);
+}
+async function open_(code,prefix,p){
+ code=code.replace(/\s+/g,'');
+ if(!code.startsWith(prefix))throw new Error('prefix');
+ const a=unb64(code.slice(prefix.length));
+ const key=await derive(p,a.slice(0,16));
+ const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(16,28)},key,a.slice(28));
+ return JSON.parse(new TextDecoder().decode(pt));
+}
+const stored=()=>{try{return localStorage.getItem(KEY)}catch(e){return null}};
+let chain=Promise.resolve();
+function save(){
+ chain=chain.then(async()=>{const c=await seal(S,'ZS1.');localStorage.setItem(KEY,c)})
+ .catch(()=>say('Saving in this browser does not work here. Copy your backup under "Exchange".'));
+ return chain;
+}
+const fresh=name=>({id:uid(),name,answers:{},notes:{},custom:[],qa:{},box:[],meet:'',jar:[],need:null,guess:{},manual:{},words:[],sky:null,skyAt:'',skyAtSet:0,points:0,learn:'hi',partner:null,opened:[]});
+
+function lock(){
+ const has=!!stored();
+ const name=el('input',{placeholder:'Your first name or nickname',ariaLabel:'Your name'});
+ const pw=el('input',{type:'password',placeholder:'Your shared passphrase',ariaLabel:'Your shared passphrase',autocomplete:'off'});
+ const backup=el('textarea',{placeholder:'Paste backup (starts with ZB1.)',ariaLabel:'Backup'});
+ const go=async()=>{
+  pass=pw.value;cache={};say('One moment …');
+  try{
+   if(has){S=await open_(stored(),'ZS1.',pass);S.notes=S.notes||{};S.jar=S.jar||[]}
+   else{
+    if(pass.length<12)return say('At least 12 characters please, ideally four random words.');
+    if(backup.value.trim())S=await open_(backup.value,'ZB1.',pass);
+    else{if(!name.value.trim())return say('Please enter your name.');S=fresh(name.value.trim())}
+    await save();
+   }
+   say('');render();
+  }catch(e){say('That does not match. Check the passphrase'+(has?'.':' and the backup.'))}
+ };
+ pw.onkeydown=e=>{if(e.key==='Enter')go()};
+ const box=el('div',{className:'card'},
+  el('p',{textContent:has?'Welcome back.':'Agree on a shared passphrase. Tell each other on the phone, never in the same chat as your codes.'}),
+  has?null:name,pw,btn(has?'Open':'Start',go,'main'));
+ if(!has)box.append(el('details',{},el('summary',{textContent:'I already have a backup'}),backup));
+ if(has){let armed=false;const del=btn('Delete everything on this device',()=>{
+   if(!armed){armed=true;del.textContent='Really delete? Tap again';return}
+   localStorage.removeItem(KEY);S=null;lock()});box.append(el('div',{},del))}
+ $('app').replaceChildren(box);
+}
+
+const allCustom=()=>{const m=new Map();for(const c of [...(S.partner?.custom||[]),...S.custom])m.set(c.id,c.text);return [...m]};
+const allIdeas=()=>[...Object.entries(IDEAS).map(([g,l])=>[g,l.map((t,i)=>['d:'+g+i,t])]),['Your own ideas',allCustom()]];
+
+function viewList(v){
+ v.append(el('p',{className:'dim',textContent:'Answer honestly. A no needs no reason, and you can change your mind any time.'}));
+ for(const [group,items] of allIdeas()){
+  v.append(el('h2',{textContent:group}));
+  for(const [id,text] of items){
+   const row=el('div');
+   for(const a of ['Yes','Maybe','No']){
+    const b=btn(a,()=>{if(S.answers[id]===a)delete S.answers[id];else S.answers[id]=a;
+     for(const x of row.children)x.setAttribute('aria-pressed',x.textContent===S.answers[id]);save()});
+    b.setAttribute('aria-pressed',S.answers[id]===a);row.append(b);
+   }
+   const note=el('input',{value:S.notes[id]||'',placeholder:'How or when? Which role? (shown only if you match)',ariaLabel:'Note: '+text});
+   note.oninput=()=>{if(note.value.trim())S.notes[id]=note.value;else delete S.notes[id]};note.onchange=()=>save();
+   v.append(el('div',{className:'card'},el('p',{className:'text',textContent:text}),row,note));
+  }
+ }
+ const own=el('input',{placeholder:'Your own idea',ariaLabel:'Your own idea'});
+ v.append(own,btn('Add',()=>{if(!own.value.trim())return;S.custom.push({id:uid(),text:own.value.trim()});save();render()},'main'));
+}
+function viewMatch(v){
+ if(!S.partner){v.append(el('p',{textContent:'No matches yet. Swap your codes under "Exchange" first.'}));return}
+ let n=0;
+ for(const [,items] of allIdeas())for(const [id,text] of items){
+  const a=S.answers[id],b=S.partner.answers[id];
+  if(!a||!b||a==='No'||b==='No')continue;n++;
+  v.append(el('div',{className:'card'},el('p',{className:'text',textContent:text}),
+   el('span',{className:'badge',textContent:a==='Yes'&&b==='Yes'?'You both want this':'A maybe: talk about it first'}),
+   S.notes[id]?el('p',{className:'text',textContent:'You: '+S.notes[id]}):null,S.partner.notes?.[id]?el('p',{className:'text',textContent:S.partner.name+': '+S.partner.notes[id]}):null));
+ }
+ if(!n)v.append(el('p',{textContent:'No shared matches yet.'}));
+}
+function viewQuestions(v){
+ v.append(el('p',{className:'dim',textContent:'You only see the other answer after you have answered yourself.'}));
+ QUESTIONS.forEach((q,i)=>{
+  const t=el('textarea',{value:S.qa[i]||'',ariaLabel:q});
+  const other=el('p',{className:'text'});
+  const show=()=>{const p=S.partner?.qa[i];other.textContent=p?(S.qa[i]?S.partner.name+': '+p:S.partner.name+' has answered. Write yours to read it.'):''};
+  t.oninput=()=>{if(t.value.trim())S.qa[i]=t.value;else delete S.qa[i]};
+  t.onchange=()=>{show();save()};
+  show();
+  v.append(el('div',{className:'card'},el('p',{textContent:q}),t,other));
+ });
+}
+function viewBox(v){
+ const sel=el('select',{ariaLabel:'Kind'},...Object.entries(TYPES).map(([k,l])=>el('option',{value:k,textContent:l})));
+ const t=el('textarea',{placeholder:'Write something …',ariaLabel:'Content'});
+ v.append(el('div',{className:'card'},sel,t,btn('Put in the box',()=>{if(!t.value.trim())return;S.box.push({id:uid(),type:sel.value,text:t.value.trim()});save();render()},'main'),
+  el('p',{className:'dim',textContent:'It arrives with your next code.'})));
+ v.append(el('h2',{textContent:'For you'}));
+ const got=S.partner?.box||[];
+ if(!got.length)v.append(el('p',{className:'dim',textContent:'Still empty.'}));
+ for(const it of [...got].reverse()){
+  const open=S.opened.includes(it.id);
+  v.append(el('div',{className:'card'},el('span',{className:'badge',textContent:(TYPES[it.type]||'Surprise')+' from '+S.partner.name}),
+   open?el('p',{className:'text',textContent:it.text}):el('div',{},btn('Open when you feel like it',()=>{S.opened.push(it.id);save();render()}))));
+ }
+ if(S.box.length){
+  v.append(el('h2',{textContent:'From you'}));
+  for(const it of [...S.box].reverse())v.append(el('div',{className:'card'},el('span',{className:'badge',textContent:TYPES[it.type]}),el('p',{className:'text',textContent:it.text}),
+   btn('Remove',()=>{S.box=S.box.filter(x=>x.id!==it.id);save();render()})));
+ }
+}
+function codeField(label,make){
+ const out=el('textarea',{readOnly:true,ariaLabel:label,hidden:true});
+ return el('div',{},btn(label,async()=>{
+  out.value=await make();out.hidden=false;out.select();
+  try{await navigator.clipboard.writeText(out.value);say('Copied.')}catch(e){say('Please copy the selected code by hand.')}
+ },'main'),out);
+}
+function viewSync(v){
+ const mine=()=>seal({id:S.id,name:S.name,answers:S.answers,notes:S.notes,custom:S.custom,qa:S.qa,box:S.box,meet:S.meet,jar:S.jar,need:S.need,manual:S.manual,words:S.words,sky:S.sky,skyAt:S.skyAt,skyAtSet:S.skyAtSet,points:S.points||0,sent:Date.now()},'ZW1.');
+ const inp=el('textarea',{placeholder:'Paste the code you received (starts with ZW1.)',ariaLabel:'Their code'});
+ const meet=el('input',{type:'date',value:S.meet,ariaLabel:'Meeting again on',onchange:()=>{S.meet=meet.value;save()}});
+ v.append(
+  el('div',{className:'card'},el('p',{textContent:'1. Copy your code and send it, ideally via Signal or WhatsApp.'}),codeField('Copy my code',mine)),
+  el('div',{className:'card'},el('p',{textContent:'2. Paste the code you received.'}),inp,btn('Read it',async()=>{
+   try{
+    const p=await open_(inp.value,'ZW1.',pass);
+    if(p.id===S.id)return say('That is your own code.');
+    if(S.partner&&p.sent<S.partner.sent)return say('You already have a newer code.');
+    S.partner=p;if(!S.meet&&p.meet)S.meet=p.meet;if((p.skyAtSet||0)>S.skyAtSet){S.skyAt=p.skyAt;S.skyAtSet=p.skyAtSet}await save();render();say('Delivered: mail from '+p.name+'.');
+   }catch(e){say('Cannot read the code. Is it complete, and do you use the same passphrase?')}
+  },'main')),
+  el('div',{className:'card'},el('p',{textContent:'When will you see each other again?'}),meet),
+  el('div',{className:'card'},el('p',{textContent:'Backup: browsers can delete saved data. Keep a backup now and then.'}),codeField('Copy backup',()=>seal(S,'ZB1.'))));
+}
+
+function render(){
+ const views={today:['Today',viewToday],liste:['Yes/No',viewList],treffer:['Matches',viewMatch],fragen:['Questions',viewQuestions],box:['Box',viewBox],jar:['Jar',jarView],dice:['Dice',viewDice],us:['Us',viewUs],learn:['Learn',viewLearn],sync:['Exchange',viewSync]};
+ const nav=el('nav',{},...Object.entries(views).map(([k,[l]])=>{const b=btn(l,()=>{tab=k;say('');render()});b.setAttribute('aria-pressed',k===tab);return b}),
+  btn('Lock',async()=>{await save();S=null;pass='';cache={};tab='today';say('');lock()}));
+ const v=el('section');
+ let count=null;
+ if(S.meet){const d=Math.round((new Date(S.meet+'T00:00')-new Date().setHours(0,0,0,0))/864e5);
+  if(d>=0)count=el('p',{className:'badge',textContent:d===0?'You see each other today!':d+(d===1?' day':' days')+' until you meet again'})}
+ $('app').replaceChildren(...[count,nav,v].filter(Boolean));
+ views[tab][1](v);
+}
+if(!window.crypto?.subtle)say('This browser cannot encrypt. Please use a current Safari, Chrome or Firefox.');else lock();
+</script>
+</body>
+</html>
