@@ -6,22 +6,29 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Just Us Two</title>
 <style>
-:root{--bg:#1d0f1a;--card:#2c1827;--line:#4a2a42;--text:#fbeef4;--dim:#c3a2b6;--acc:#ff6f91;--acc2:#ffc38b}
+:root{--bg:#fbf0e4;--card:#fffaf4;--line:#ecd7c1;--text:#3d251c;--dim:#86685a;--acc:#b8395f;--on:#fff;--acc2:#99541a;--foam:#f3dfc8}
+@media(prefers-color-scheme:dark){:root{--bg:#211512;--card:#32211b;--line:#533a2e;--text:#fbeee2;--dim:#c9aa97;--acc:#ff86a6;--on:#2a0b14;--acc2:#f2b774;--foam:#40291f}}
 *{box-sizing:border-box;margin:0}
-body{background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif;padding:20px 16px 60px}
+body{background:var(--bg);color:var(--text);font:16px/1.5 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;padding:20px 16px 60px}
 main{max-width:620px;margin:auto}
-h1{font:italic 2rem Georgia,serif}h2{font:italic 1.3rem Georgia,serif;margin:18px 0 4px}
+h1{font:italic 700 2.2rem Georgia,serif;text-align:center}h1::after{content:" ☕🍜";font-style:normal;font-size:1.4rem}
+h2{font:italic 700 1.35rem Georgia,serif;margin:20px 0 6px}
 p{margin:4px 0 8px}.dim{color:var(--dim);font-size:.9rem}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
-input,textarea,select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;margin:4px 0}
+#sync{text-align:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin:12px 0;box-shadow:0 6px 18px #6b3a1f14}
+.badge{display:block;color:var(--acc2);font-size:.9rem;font-weight:700;margin-bottom:4px}
+.pair{text-align:center;font-weight:700;margin:6px 0}
+input,textarea,select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:11px;font:inherit;margin:4px 0}
 textarea{min-height:80px}
-button{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit;cursor:pointer;margin:4px 4px 0 0}
-button.main,button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#2a0713;font-weight:600}
-button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
-nav{display:flex;flex-wrap:wrap;margin:12px 0}
-.badge{color:var(--acc2);font-size:.8rem}
+button{background:var(--foam);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:9px 15px;font:inherit;cursor:pointer;margin:4px 4px 0 0}
+button.main,button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:700}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+nav button{margin:0;border-radius:18px;padding:8px 2px;background:var(--card);font-size:.85rem;white-space:pre-line;line-height:1.35}
+nav button[aria-pressed=true]{background:var(--acc)}
 .text{white-space:pre-wrap;overflow-wrap:anywhere}
-#msg{color:var(--acc2);min-height:1.5em}
+#msg{color:var(--acc2);min-height:1.5em;text-align:center}
+.needs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.needs button{margin:0;border-radius:16px}
 </style>
 </head>
 <body>
@@ -86,13 +93,28 @@ const today=()=>new Date().toISOString().slice(0,10);
 const localDay=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 let rolled=null;
 const NEEDS=['Closeness','Distraction','Flirting','Quiet','To be heard'];
+const NEED_ICONS={Closeness:'🫶',Distraction:'🎈',Flirting:'😏',Quiet:'🌙','To be heard':'👂'};
+const DRINKS_FOOD=['☕','🍵','🥤','🍹','🍷','🧃','🍜','🍕','🥭','🍓','🍫','🥐','🌮','🍣','🥟','🍰'];
 function needCard(){
- const c=el('div',{className:'card'},el('span',{className:'badge',textContent:'Today I need …'}));
+ const c=el('div',{className:'card'},el('span',{className:'badge',textContent:'Today\'s order: I need …'}));
  const mine=S.need?.date===localDay()?S.need.v:'';
- for(const n of NEEDS){const b=btn(n,()=>{S.need={v:n,date:localDay(),at:Date.now()};save();render();say('Saved.')});b.setAttribute('aria-pressed',mine===n);c.append(b)}
+ const order=n=>{S.need={v:n,date:localDay(),at:Date.now()};save();render();say('Order placed: '+n)};
+ const grid=el('div',{className:'needs'});
+ for(const n of NEEDS){const b=btn(NEED_ICONS[n]+' '+n,()=>order(n));b.setAttribute('aria-pressed',mine===n);grid.append(b)}
+ const own=el('input',{placeholder:'Something else … e.g. a long hug',ariaLabel:'My own need',maxLength:120});
+ own.onkeydown=e=>{if(e.key==='Enter'&&own.value.trim())order(own.value.trim())};
+ c.append(grid,own,btn('Order it',()=>{if(own.value.trim())order(own.value.trim())},'main'));
+ if(mine)c.append(el('p',{className:'text',textContent:'Your order today: '+mine}));
  const o=S.partner?.need;
- if(o)c.append(el('p',{textContent:S.partner.name+' needs: '+o.v+' ('+o.date+')'}));
+ if(o)c.append(el('p',{className:'text',textContent:S.partner.name+' needs: '+o.v+' ('+o.date+')'}));
  return c;
+}
+function flavourCard(){
+ const n=el('input',{value:S.nick||'',placeholder:'Your nickname, e.g. Mango Lassi',ariaLabel:'My nickname',maxLength:30});
+ const i=el('select',{ariaLabel:'My flavour'},...DRINKS_FOOD.map(x=>el('option',{value:x,textContent:x})));
+ i.value=S.icon||'☕';
+ return el('div',{className:'card'},el('span',{className:'badge',textContent:'Your flavour'}),n,i,
+  btn('Save flavour',()=>{S.nick=n.value.trim();S.icon=i.value;save();render()},'main'));
 }
 function jarView(v){
  const open=!!S.meet&&localDay()>=S.meet,theirs=S.partner?.jar||[];
@@ -105,7 +127,7 @@ function jarView(v){
   v.append(el('div',{className:'card'},el('span',{className:'badge',textContent:n.who+', '+n.date}),el('p',{className:'text',textContent:n.text})));
 }
 function viewToday(v){
- v.append(needCard());
+ v.append(needCard());if(!S.nick)v.append(flavourCard());
  const [text,truth,ask]=FACTS[Math.floor(Date.now()/864e5)%FACTS.length],g=S.guess[today()];
  const card=el('div',{className:'card'},el('span',{className:'badge',textContent:'Fact of the day: true or made up?'}),el('p',{textContent:text}));
  if(g===undefined)for(const [l,x] of [['True',true],['Made up',false]])card.append(btn(l,()=>{S.guess[today()]=x;save();render()}));
@@ -227,7 +249,7 @@ function save(){
  return chain;
 }
 function adopt(p){
- S.partner=p;
+ if(p.nick)p.name=p.nick;S.partner=p;
  if(!S.meet&&p.meet)S.meet=p.meet;
  if((p.skyAtSet||0)>(S.skyAtSet||0)){S.skyAt=p.skyAt;S.skyAtSet=p.skyAtSet}
 }
@@ -248,7 +270,7 @@ async function pull(){
 }
 document.addEventListener('input',()=>{dirty=true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
-const fresh=name=>({id:uid(),name,answers:{},notes:{},custom:[],qa:{},box:[],meet:'',jar:[],need:null,guess:{},manual:{},words:[],sky:null,skyAt:'',skyAtSet:0,points:0,learn:'hi',partner:null,opened:[]});
+const fresh=name=>({id:uid(),name,answers:{},notes:{},custom:[],qa:{},box:[],meet:'',nick:'',icon:'☕',jar:[],need:null,guess:{},manual:{},words:[],sky:null,skyAt:'',skyAtSet:0,points:0,learn:'hi',partner:null,opened:[]});
 
 function lock(){
  const has=!!stored();
@@ -361,21 +383,22 @@ function codeField(label,make){
 }
 function viewSync(v){
  const meet=el('input',{type:'date',value:S.meet,ariaLabel:'Meeting again on',onchange:()=>{S.meet=meet.value;save()}});
- v.append(
+ v.append(flavourCard(),
   el('div',{className:'card'},el('p',{textContent:S.partner?'Connected with '+S.partner.name+'. New entries arrive by themselves.':'Waiting for the other one. Send them the link to this page and tell them the passphrase on the phone.'}),btn('Sync now',()=>pull(),'main')),
   el('div',{className:'card'},el('p',{textContent:'When will you see each other again?'}),meet),
   el('div',{className:'card'},el('p',{textContent:'Backup: keep one now and then.'}),codeField('Copy backup',()=>seal(S,'ZB1.'))));
 }
 function render(){
  dirty=false;
- const views={today:['Today',viewToday],liste:['Yes/No',viewList],treffer:['Matches',viewMatch],fragen:['Questions',viewQuestions],box:['Box',viewBox],jar:['Jar',jarView],dice:['Dice',viewDice],us:['Us',viewUs],learn:['Learn',viewLearn],sync:['Sync',viewSync]};
+ const views={today:['🌞\nToday',viewToday],liste:['🔥\nYes/No',viewList],treffer:['💞\nMatches',viewMatch],fragen:['💬\nQuestions',viewQuestions],box:['🎁\nBox',viewBox],jar:['🫙\nJar',jarView],dice:['🎲\nDice',viewDice],us:['📖\nUs',viewUs],learn:['🗣️\nLearn',viewLearn],sync:['⚙️\nSync',viewSync]};
  const nav=el('nav',{},...Object.entries(views).map(([k,[l]])=>{const b=btn(l,()=>{tab=k;say('');render()});b.setAttribute('aria-pressed',k===tab);return b}),
-  btn('Lock',async()=>{clearInterval(pollTimer);clearTimeout(pushTimer);await chain;await push();S=null;pass='';room='';me='';cache={};keys.clear();status('');tab='today';say('');lock()}));
+  btn('🔒\nLock',async()=>{clearInterval(pollTimer);clearTimeout(pushTimer);await chain;await push();S=null;pass='';room='';me='';cache={};keys.clear();status('');tab='today';say('');lock()}));
  const v=el('section');
  let count=null;
  if(S.meet){const d=Math.round((new Date(S.meet+'T00:00')-new Date().setHours(0,0,0,0))/864e5);
   if(d>=0)count=el('p',{className:'badge',textContent:d===0?'You see each other today!':d+(d===1?' day':' days')+' until you meet again'})}
- $('app').replaceChildren(...[count,nav,v].filter(Boolean));
+ const pair=S.nick?el('p',{className:'pair',textContent:(S.icon||'☕')+' '+S.nick+(S.partner?.nick?'  +  '+(S.partner.icon||'🍜')+' '+S.partner.nick:'')}):null;
+ $('app').replaceChildren(...[pair,count,nav,v].filter(Boolean));
  views[tab][1](v);
 }
 if(!window.crypto?.subtle)say('This browser cannot encrypt. Please use a current Safari, Chrome or Firefox.');else lock();
