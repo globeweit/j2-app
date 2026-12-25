@@ -11,7 +11,7 @@
 *{box-sizing:border-box;margin:0}
 body{background:var(--bg);color:var(--text);font:16px/1.5 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;padding:20px 16px 60px}
 main{max-width:620px;margin:auto}
-h1{font:italic 700 2.2rem Georgia,serif;text-align:center}h1::after{content:" ☕🍜";font-style:normal;font-size:1.4rem}
+h1{font:italic 700 2.2rem Georgia,serif;text-align:center}h1::after{content:" ☕🍫🥔";font-style:normal;font-size:1.4rem}
 h2{font:italic 700 1.35rem Georgia,serif;margin:20px 0 6px}
 p{margin:4px 0 8px}.dim{color:var(--dim);font-size:.9rem}
 #sync{text-align:center}
@@ -94,7 +94,7 @@ const localDay=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6
 let rolled=null;
 const NEEDS=['Closeness','Distraction','Flirting','Quiet','To be heard'];
 const NEED_ICONS={Closeness:'🫶',Distraction:'🎈',Flirting:'😏',Quiet:'🌙','To be heard':'👂'};
-const DRINKS_FOOD=['☕','🍵','🥤','🍹','🍷','🧃','🍜','🍕','🥭','🍓','🍫','🥐','🌮','🍣','🥟','🍰'];
+const DRINKS_FOOD=['☕','🍵','🥤','🍹','🍷','🧃','🍫','🥔','🍟','🍪','🍩','🧁','🍜','🍕','🥭','🍓','🥐','🌮','🍣','🥟','🍰'];
 function needCard(){
  const c=el('div',{className:'card'},el('span',{className:'badge',textContent:'Today\'s order: I need …'}));
  const mine=S.need?.date===localDay()?S.need.v:'';
@@ -397,7 +397,7 @@ function render(){
  let count=null;
  if(S.meet){const d=Math.round((new Date(S.meet+'T00:00')-new Date().setHours(0,0,0,0))/864e5);
   if(d>=0)count=el('p',{className:'badge',textContent:d===0?'You see each other today!':d+(d===1?' day':' days')+' until you meet again'})}
- const pair=S.nick?el('p',{className:'pair',textContent:(S.icon||'☕')+' '+S.nick+(S.partner?.nick?'  +  '+(S.partner.icon||'🍜')+' '+S.partner.nick:'')}):null;
+ const pair=S.nick?el('p',{className:'pair',textContent:(S.icon||'☕')+' '+S.nick+(S.partner?.nick?'  +  '+(S.partner.icon||'🍫')+' '+S.partner.nick:'')}):null;
  $('app').replaceChildren(...[pair,count,nav,v].filter(Boolean));
  views[tab][1](v);
 }
